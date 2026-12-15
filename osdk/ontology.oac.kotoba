@@ -1,0 +1,116 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-assoc-9411-gbr-cbi
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.gbrcbiindustryrulecatalog.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-assoc-9411-gbr-cbi")
+  (:iri-base "https://itonami.cloud/ns/gbr-cbi-industry-rule-catalog#")
+
+  (class :gbr-cbi-industry-rule-catalog/IndustryRuleCatalogEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:gbr-cbi-industry-rule-catalog/DomainGovernedArtifact])
+    (:primary-key :gbr-cbi-industry-rule-catalog/entityId)
+    (:required [:gbr-cbi-industry-rule-catalog/entityId :gbr-cbi-industry-rule-catalog/ruleTitle :gbr-cbi-industry-rule-catalog/sourceQuote :gbr-cbi-industry-rule-catalog/sourceArticle :gbr-cbi-industry-rule-catalog/datePrecision :gbr-cbi-industry-rule-catalog/isVerified :gbr-cbi-industry-rule-catalog/lastVerifiedAt])
+    (:invariant "Every IndustryRuleCatalogEntry must carry a non-empty sourceQuote and sourceArticle; a fact without a verbatim span is rejected.")
+    (:meaning "Evidentiary anchor"))
+
+  (class :gbr-cbi-industry-rule-catalog/NationalAssociation
+    (:extends [:kotoba/Resource])
+    (:implements [:gbr-cbi-industry-rule-catalog/DomainGovernedArtifact])
+    (:primary-key :gbr-cbi-industry-rule-catalog/entityId)
+    (:required [:gbr-cbi-industry-rule-catalog/entityId :gbr-cbi-industry-rule-catalog/associationName :gbr-cbi-industry-rule-catalog/iso3166Code :gbr-cbi-industry-rule-catalog/isicCode :gbr-cbi-industry-rule-catalog/entryCount :gbr-cbi-industry-rule-catalog/campaignTick])
+    (:invariant "datePrecision must be one of {exact, approximate, inferred}; approximate and inferred require a confidenceScore on the linked ComplianceFact")
+    (:meaning "Temporal precision gate"))
+
+  (class :gbr-cbi-industry-rule-catalog/SourceDocument
+    (:extends [:kotoba/Resource])
+    (:implements [:gbr-cbi-industry-rule-catalog/DomainGovernedArtifact])
+    (:primary-key :gbr-cbi-industry-rule-catalog/entityId)
+    (:required [:gbr-cbi-industry-rule-catalog/entityId :gbr-cbi-industry-rule-catalog/documentTitle :gbr-cbi-industry-rule-catalog/publicationDate :gbr-cbi-industry-rule-catalog/documentUrl :gbr-cbi-industry-rule-catalog/isPrimarySource])
+    (:invariant "A ComplianceFact is only federated when its sourceEntry is verified AND its confidenceScore >= 0.8 AND the ADR reference is non-null.")
+    (:meaning "Cross-repository fact sharing"))
+
+  (class :gbr-cbi-industry-rule-catalog/ComplianceFact
+    (:extends [:kotoba/Resource])
+    (:implements [:gbr-cbi-industry-rule-catalog/DomainGovernedArtifact])
+    (:primary-key :gbr-cbi-industry-rule-catalog/entityId)
+    (:required [:gbr-cbi-industry-rule-catalog/entityId :gbr-cbi-industry-rule-catalog/factStatement :gbr-cbi-industry-rule-catalog/confidenceScore :gbr-cbi-industry-rule-catalog/factCategory :gbr-cbi-industry-rule-catalog/isFederated :gbr-cbi-industry-rule-catalog/adrReference])
+    (:invariant "CampaignEntry.campaignTick values must be strictly monotonically increasing across all entries in the 16-country campaign; no two entries ma")
+    (:meaning "Sequential expansion invariant"))
+
+  (class :gbr-cbi-industry-rule-catalog/AuditLedgerRecord
+    (:extends [:kotoba/Resource])
+    (:implements [:gbr-cbi-industry-rule-catalog/DomainGovernedArtifact])
+    (:primary-key :gbr-cbi-industry-rule-catalog/entityId)
+    (:required [:gbr-cbi-industry-rule-catalog/entityId :gbr-cbi-industry-rule-catalog/eventType :gbr-cbi-industry-rule-catalog/eventTimestamp :gbr-cbi-industry-rule-catalog/actorId :gbr-cbi-industry-rule-catalog/payloadHash])
+    (:invariant "AuditLedgerRecord.eventTimestamp and payloadHash are immutable once written; no update action may modify an existing audit record.")
+    (:meaning "Append-only trail"))
+
+  (class :gbr-cbi-industry-rule-catalog/CampaignEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:gbr-cbi-industry-rule-catalog/DomainGovernedArtifact])
+    (:primary-key :gbr-cbi-industry-rule-catalog/entityId)
+    (:required [:gbr-cbi-industry-rule-catalog/entityId :gbr-cbi-industry-rule-catalog/campaignTick :gbr-cbi-industry-rule-catalog/countryCode :gbr-cbi-industry-rule-catalog/associationSlug :gbr-cbi-industry-rule-catalog/isComplete :gbr-cbi-industry-rule-catalog/openedAt])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "An entry in the 16-country major-economy campaign tracking the systematic expansion of the compliance-fact catalog across national associations."))
+
+  (relation :gbr-cbi-industry-rule-catalog/associationHasCatalogEntry
+    (:from :gbr-cbi-industry-rule-catalog/NationalAssociation)
+    (:to :gbr-cbi-industry-rule-catalog/IndustryRuleCatalogEntry)
+    (:foreign-key :gbr-cbi-industry-rule-catalog/entityId))
+
+  (relation :gbr-cbi-industry-rule-catalog/catalogEntryCitesSource
+    (:from :gbr-cbi-industry-rule-catalog/IndustryRuleCatalogEntry)
+    (:to :gbr-cbi-industry-rule-catalog/SourceDocument)
+    (:foreign-key :gbr-cbi-industry-rule-catalog/entityId))
+
+  (relation :gbr-cbi-industry-rule-catalog/catalogEntryYieldsFact
+    (:from :gbr-cbi-industry-rule-catalog/IndustryRuleCatalogEntry)
+    (:to :gbr-cbi-industry-rule-catalog/ComplianceFact)
+    (:foreign-key :gbr-cbi-industry-rule-catalog/entityId))
+
+  (relation :gbr-cbi-industry-rule-catalog/complianceFactHasAuditTrail
+    (:from :gbr-cbi-industry-rule-catalog/ComplianceFact)
+    (:to :gbr-cbi-industry-rule-catalog/AuditLedgerRecord)
+    (:foreign-key :gbr-cbi-industry-rule-catalog/entityId))
+
+  (relation :gbr-cbi-industry-rule-catalog/campaignEntryCoversAssociation
+    (:from :gbr-cbi-industry-rule-catalog/CampaignEntry)
+    (:to :gbr-cbi-industry-rule-catalog/NationalAssociation)
+    (:foreign-key :gbr-cbi-industry-rule-catalog/entityId))
+
+  (action :gbr-cbi-industry-rule-catalog/verify-catalog-entry
+    (:target :gbr-cbi-industry-rule-catalog/IndustryRuleCatalogEntry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Marks a catalog entry as individually verified against its source span, updating the isVerified flag and lastVerifiedAt timestamp."))
+
+  (action :gbr-cbi-industry-rule-catalog/promote-compliance-fact
+    (:target :gbr-cbi-industry-rule-catalog/ComplianceFact)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Sets the isFederated flag to true and records the ADR reference, making the fact available in the cloud-itonami compliance-fact federation."))
+
+  (action :gbr-cbi-industry-rule-catalog/record-audit-event
+    (:target :gbr-cbi-industry-rule-catalog/AuditLedgerRecord)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Appends an immutable audit ledger record capturing a verification, mutation, or federation event with payload hash for integrity."))
+
+  (action :gbr-cbi-industry-rule-catalog/open-campaign-entry
+    (:target :gbr-cbi-industry-rule-catalog/CampaignEntry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Creates a new campaign entry for a national association at the next sequential tick in the 16-country major-economy campaign."))
+
+  (action :gbr-cbi-industry-rule-catalog/link-source-document
+    (:target :gbr-cbi-industry-rule-catalog/SourceDocument)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Establishes a citation link between a source document and an industry rule catalog entry, recording the verbatim span and page reference."))
+
+)
